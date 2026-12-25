@@ -86,7 +86,7 @@ import com.tahmidx.vpn.ui.navigation.AppDestination
 import com.tahmidx.vpn.ui.navigation.FloatingNavDock
 import com.tahmidx.vpn.ui.profile.ProfilePreparationState
 import com.tahmidx.vpn.ui.profile.ProfilePreparationViewModel
-import com.tahmidx.vpn.ui.screens.CountryListLogic
+import com.tahmidx.vpn.ui.locations.LocationsViewModel
 import com.tahmidx.vpn.ui.screens.HomeScreen
 import com.tahmidx.vpn.ui.screens.LocationsScreen
 import com.tahmidx.vpn.ui.screens.SettingsScreen
@@ -159,8 +159,8 @@ private fun TahmidxVpnApp(quickAction: MutableStateFlow<QuickAction>) {
     var destination by remember { mutableStateOf(AppDestination.Home) }
     var resumeTick by remember { mutableIntStateOf(0) }
     var pendingSwitchServerId by remember { mutableStateOf<Long?>(null) }
-    var countryQuery by rememberSaveable { mutableStateOf("") }
-    var expandedCountryIds by rememberSaveable { mutableStateOf(longArrayOf()) }
+    val locationsViewModel: LocationsViewModel = viewModel()
+    val locationsUiState by locationsViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val pendingQuickAction by quickAction.collectAsStateWithLifecycle()
     val lastServerStore = remember { DataStoreLastServerStore(context.applicationContext) }
@@ -738,7 +738,7 @@ private fun TahmidxVpnApp(quickAction: MutableStateFlow<QuickAction>) {
                         AppDestination.Locations -> LocationsScreen(
                             countries = catalogState.countries,
                             servers = catalogState.servers,
-                            selectedServerId = activeServer?.id,
+                            selectedServer = activeServer,
                             connectedServerId = if (connectionState is VpnConnectionState.Connected) {
                                 connectedServerId
                             } else {
@@ -749,12 +749,15 @@ private fun TahmidxVpnApp(quickAction: MutableStateFlow<QuickAction>) {
                             canLoadMore = catalogState.nextServerPage != null,
                             isLoadingMore = catalogState.isLoadingMore,
                             reduceMotion = preferences.reduceMotion,
-                            query = countryQuery,
-                            onQueryChange = { countryQuery = it },
-                            expandedCountryIds = expandedCountryIds,
-                            onToggleCountry = { id ->
-                                expandedCountryIds = CountryListLogic.toggle(expandedCountryIds, id)
-                            },
+                            uiState = locationsUiState,
+                            onQueryChange = locationsViewModel::onQueryChange,
+                            onClearQuery = locationsViewModel::clearQuery,
+                            onFavoritesOnlyChange = locationsViewModel::setFavoritesOnly,
+                            onProtocolFilterChange = locationsViewModel::setProtocolFilter,
+                            onSortOrderChange = locationsViewModel::setSortOrder,
+                            onResetFilters = locationsViewModel::resetFilters,
+                            onToggleCountry = locationsViewModel::toggleCountry,
+                            onEnsureSingleCountryExpanded = locationsViewModel::ensureExpandedIfSingle,
                             onSelectAutomatic = { viewModel.selectAutomatic() },
                             onServerSelected = { server ->
                                 val active = connectionState is VpnConnectionState.Connected ||

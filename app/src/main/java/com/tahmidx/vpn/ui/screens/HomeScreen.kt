@@ -25,6 +25,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -280,7 +284,11 @@ fun HomeScreen(
                     Column(modifier = Modifier.weight(0.53f)) {
                         SectionCaption("Live traffic")
                         Spacer(Modifier.height(4.dp))
-                        TrafficSection(stats = stats, connected = connected)
+                        TrafficSection(
+                            stats = stats,
+                            connected = connected,
+                            reduceMotion = reduceMotion,
+                        )
                         Spacer(Modifier.height(16.dp))
                         HomeProtectionControls(
                             preferences = protection,
@@ -357,7 +365,11 @@ fun HomeScreen(
                 Spacer(Modifier.height(8.dp))
                 SectionCaption("Live traffic")
                 Spacer(Modifier.height(2.dp))
-                TrafficSection(stats = stats, connected = connected)
+                TrafficSection(
+                    stats = stats,
+                    connected = connected,
+                    reduceMotion = reduceMotion,
+                )
                 Spacer(Modifier.height(8.dp))
                 HomeProtectionControls(
                     preferences = protection,
@@ -519,9 +531,11 @@ private fun StatusBlock(
 private fun TrafficSection(
     stats: VpnStatsUiState,
     connected: Boolean,
+    reduceMotion: Boolean,
 ) {
     val chartColors = LocalRewireChartColors.current
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    var windowSeconds by rememberSaveable { mutableIntStateOf(60) }
     Column(Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -542,10 +556,17 @@ private fun TrafficSection(
                 modifier = Modifier.weight(1f),
             )
         }
+        Spacer(Modifier.height(6.dp))
+        LiveTrafficChart(
+            history = stats.history,
+            connected = connected,
+            samplingUnavailable = stats.samplingUnavailable,
+            reduceMotion = reduceMotion,
+            windowSeconds = windowSeconds,
+            onWindowChange = { windowSeconds = it },
+        )
         if (connected) {
-            Spacer(Modifier.height(4.dp))
-            LiveTrafficChart(history = stats.history)
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -553,12 +574,6 @@ private fun TrafficSection(
             ) {
                 LineLegend("Download", chartColors.download, dashed = false)
                 LineLegend("Upload", chartColors.upload, dashed = true)
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "60 s",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = secondary,
-                )
             }
             Spacer(Modifier.height(6.dp))
             Text(
@@ -577,13 +592,6 @@ private fun TrafficSection(
                 color = secondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-            )
-        } else {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Live tunnel throughput appears here while connected.",
-                style = MaterialTheme.typography.bodySmall,
-                color = secondary,
             )
         }
     }

@@ -26,23 +26,44 @@ import java.net.Socket
 class LatencyViewModel(application: Application) : AndroidViewModel(application) {
     private val mutableLatencies = MutableStateFlow<Map<Long, Long>>(emptyMap())
     val latencies: StateFlow<Map<Long, Long>> = mutableLatencies.asStateFlow()
+    private val activeProbes = MutableStateFlow(0)
+    private val mutableProbing = MutableStateFlow(false)
+    val probing: StateFlow<Boolean> = mutableProbing.asStateFlow()
     private val measuredAt = mutableMapOf<Long, Long>()
     private val attempted = mutableSetOf<Long>()
     private val gate = Semaphore(3)
 
     fun request(servers: List<CatalogServer>) {
+        launchProbes(servers, force = false)
+    }
+
+    fun refresh(servers: List<CatalogServer>) {
+        launchProbes(servers, force = true)
+    }
+
+    private fun launchProbes(servers: List<CatalogServer>, force: Boolean) {
         val now = SystemClock.elapsedRealtime()
         servers.forEach { server ->
             if (!server.connectionAvailable || server.hostnameOrIp.isBlank() || server.port !in 1..65535) return@forEach
             val last = measuredAt[server.id]
-            if (last != null && now - last < CACHE_MILLIS) return@forEach
-            if (server.id in attempted && last == null) return@forEach
+            if (!force && last != null && now - last < CACHE_MILLIS) return@forEach
+            if (!force && server.id in attempted && last == null) return@forEach
             measuredAt[server.id] = now
             attempted += server.id
+            activeProbes.update { it + 1 }
+            mutableProbing.value = true
             viewModelScope.launch {
-                val latency = gate.withPermit { probe(server.hostnameOrIp, server.port) }
-                if (latency != null) {
-                    mutableLatencies.update { it + (server.id to latency) }
+                try {
+                    val latency = gate.withPermit { probe(server.hostnameOrIp, server.port) }
+                    if (latency != null) {
+                        mutableLatencies.update { it + (server.id to latency) }
+                    } else if (force) {
+                        mutableLatencies.update { it - server.id }
+                    }
+                } finally {
+                    val remaining = (activeProbes.value - 1).coerceAtLeast(0)
+                    activeProbes.value = remaining
+                    mutableProbing.value = remaining > 0
                 }
             }
         }

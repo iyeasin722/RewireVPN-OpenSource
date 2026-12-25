@@ -25,8 +25,19 @@ class LocalCatalogRepository(private val store: EncryptedProfileStore) : Catalog
                 return@withContext CatalogResult.Failure("Profiles have conflicting identifiers; please reimport one profile.")
             }
             val servers = entries.map { profile ->
-                CatalogServer(id(profile.id), country, profile.name, "openvpn", null, 0,
-                    ServerAvailability.Available, true)
+                val meta = OvpnMetadataParser.parse(profile.content)
+                CatalogServer(
+                    id = id(profile.id),
+                    country = country,
+                    name = profile.name,
+                    protocol = meta.protocol,
+                    description = meta.endpointLabel,
+                    displayOrder = 0,
+                    availability = ServerAvailability.Available,
+                    connectionAvailable = true,
+                    hostnameOrIp = meta.host,
+                    port = meta.port,
+                )
             }
             CatalogResult.Success(Page(servers, 1, 1, servers.size))
         } catch (_: Exception) {

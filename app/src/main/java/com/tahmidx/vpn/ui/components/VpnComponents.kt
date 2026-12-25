@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -385,12 +386,21 @@ fun ServerCard(
     val accent = LocalRewireAccent.current
     val active = selected || connected
     val available = server.connectionAvailable
+    val endpointLabel = remember(server.description, server.hostnameOrIp, server.port) {
+        when {
+            !server.description.isNullOrBlank() -> server.description
+            server.hostnameOrIp.isNotBlank() && server.port in 1..65535 -> "${server.hostnameOrIp}:${server.port}"
+            server.hostnameOrIp.isNotBlank() -> server.hostnameOrIp
+            else -> null
+        }
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .testTag("server_card_${server.id}")
             .alpha(if (available) 1f else 0.55f)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (active) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f) else Color.Transparent)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (active) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f) else Color.Transparent)
             .clickable(
                 enabled = available,
                 role = Role.RadioButton,
@@ -399,18 +409,19 @@ fun ServerCard(
             .semantics {
                 contentDescription = buildString {
                     append(server.country.name).append(", ").append(server.name)
+                    if (endpointLabel != null) append(", ").append(endpointLabel)
                     append(", ").append(server.availability)
                     if (latencyMs != null) append(", ").append(latencyMs).append(" milliseconds")
                     if (favorite) append(", favorite")
                     if (connected) append(", connected") else if (selected) append(", selected")
                 }
             }
-            .padding(start = 4.dp, end = 0.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 6.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CountryFlagBadge(server.country.code, server.country.name, size = 28.dp)
         Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (active) {
                     Box(
@@ -424,41 +435,49 @@ fun ServerCard(
                 Text(
                     text = server.name,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
                 text = buildString {
-                    append(server.protocol.uppercase()).append(" · ").append(server.country.name)
-                    if (latencyMs != null) append(" · ").append(latencyMs).append(" ms")
+                    append(server.protocol.uppercase())
+                    if (endpointLabel != null) {
+                        append(" · ").append(endpointLabel)
+                    } else {
+                        append(" · ").append(server.country.name)
+                    }
                     if (!available) append(" · Maintenance")
                     if (connected) append(" · Connected")
                 },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = if (connected) accent.content else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (latencyMs != null) {
+            Spacer(Modifier.width(6.dp))
+            LatencySignalLabel(latencyMs = latencyMs)
+        }
         if (onToggleFavorite != null) {
             IconButton(
                 onClick = onToggleFavorite,
                 enabled = available,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.testTag("server_favorite_${server.id}"),
             ) {
                 Icon(
                     painter = painterResource(if (favorite) R.drawable.ic_star_filled else R.drawable.ic_star),
                     contentDescription = if (favorite) "Remove ${server.name} from favorites" else "Add ${server.name} to favorites",
                     tint = if (favorite) accent.content else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(21.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
         if (onConnect != null) {
             if (connected) {
-                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     Icon(
                         painter = painterResource(R.drawable.ic_check),
                         contentDescription = "Connected to ${server.name}",
@@ -470,17 +489,49 @@ fun ServerCard(
                 IconButton(
                     onClick = onConnect,
                     enabled = available,
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.testTag("server_connect_${server.id}"),
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_power),
                         contentDescription = "Connect to ${server.name}",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
+                        tint = if (selected) accent.content else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(19.dp),
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LatencySignalLabel(latencyMs: Long) {
+    val accent = LocalRewireAccent.current
+    val scheme = MaterialTheme.colorScheme
+    val dotColor = when {
+        latencyMs < 90L -> accent.fill
+        latencyMs < 220L -> scheme.onSurfaceVariant
+        else -> scheme.error.copy(alpha = 0.85f)
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(scheme.surfaceVariant.copy(alpha = 0.5f))
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+    ) {
+        Box(
+            Modifier
+                .size(5.dp)
+                .clip(CircleShape)
+                .background(dotColor),
+        )
+        Text(
+            text = "$latencyMs ms",
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            color = scheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
 

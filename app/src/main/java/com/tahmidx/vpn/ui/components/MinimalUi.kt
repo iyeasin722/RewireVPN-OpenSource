@@ -392,6 +392,7 @@ fun RewireSearchField(
     modifier: Modifier = Modifier,
     keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val accent = LocalRewireAccent.current
     OutlinedTextField(
@@ -416,6 +417,7 @@ fun RewireSearchField(
                 modifier = Modifier.size(20.dp),
             )
         },
+        trailingIcon = trailingIcon,
         shape = RoundedCornerShape(14.dp),
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
