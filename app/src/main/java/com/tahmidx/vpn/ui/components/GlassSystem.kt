@@ -260,7 +260,12 @@ fun Modifier.glassBackdropLayer(
     if (!enabled) return this
     return this.drawWithContent {
         val rect = bounds
-        if (rect == null || rect.width <= 0f || rect.height <= 0f) {
+        if (rect == null ||
+            size.width <= 0f || size.height <= 0f ||
+            !rect.left.isFinite() || !rect.top.isFinite() ||
+            !rect.width.isFinite() || !rect.height.isFinite() ||
+            rect.width <= 0f || rect.height <= 0f
+        ) {
             drawContent()
             return@drawWithContent
         }

@@ -81,6 +81,12 @@ android {
     }
 
     signingConfigs {
+        create("debugConfig") {
+            storeFile = file("${rootDir}/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (releaseSigning != null) {
             create("release") {
                 storeFile = file(releaseSigning.getProperty("storeFile"))
@@ -114,6 +120,7 @@ android {
         debug {
             // Cleartext is allowed for local development only; the debug manifest
             // enables it explicitly. Release builds keep cleartext disabled.
+            signingConfig = signingConfigs.getByName("debugConfig")
         }
         release {
             isMinifyEnabled = false

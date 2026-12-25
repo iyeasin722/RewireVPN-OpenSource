@@ -179,8 +179,12 @@ private fun TahmidxVpnApp(quickAction: MutableStateFlow<QuickAction>) {
     var privacyRoute by remember { mutableStateOf<PrivacyRoute?>(null) }
     var appliedPrivacyFingerprint by remember { mutableStateOf(privacy.fingerprint()) }
 
-    BackHandler(enabled = privacyRoute != null) {
-        privacyRoute = if (privacyRoute == PrivacyRoute.MAIN) null else PrivacyRoute.MAIN
+    BackHandler(enabled = privacyRoute != null || destination != AppDestination.Home) {
+        if (privacyRoute != null) {
+            privacyRoute = if (privacyRoute == PrivacyRoute.MAIN) null else PrivacyRoute.MAIN
+        } else {
+            destination = AppDestination.Home
+        }
     }
 
     val appContext = context.applicationContext
@@ -456,8 +460,9 @@ private fun TahmidxVpnApp(quickAction: MutableStateFlow<QuickAction>) {
         }
     }
     LaunchedEffect(connectionState, connectedServerId) {
-        if (connectionState is VpnConnectionState.Connected && connectedServerId != null) {
-            lastServerStore.setLastServerId(connectedServerId!!)
+        val serverId = connectedServerId
+        if (connectionState is VpnConnectionState.Connected && serverId != null) {
+            lastServerStore.setLastServerId(serverId)
         }
     }
     // A privacy policy change only reconnects an already active tunnel; new
@@ -727,6 +732,7 @@ private fun TahmidxVpnApp(quickAction: MutableStateFlow<QuickAction>) {
                                 privacyRoute = PrivacyRoute.SPLIT
                             },
                             contentPadding = contentPadding,
+                            serversState = catalogState.servers,
                         )
 
                         AppDestination.Locations -> LocationsScreen(

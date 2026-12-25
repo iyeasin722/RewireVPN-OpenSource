@@ -91,6 +91,7 @@ fun HomeScreen(
     onDisconnect: () -> Unit,
     onRetryCatalog: () -> Unit,
     contentPadding: PaddingValues,
+    serversState: LoadState<List<CatalogServer>> = LoadState.Loading,
 ) {
     val accent = LocalRewireAccent.current
     val automatic = selectionMode == ServerSelectionMode.AUTO
@@ -135,6 +136,9 @@ fun HomeScreen(
             "Tap the power control to connect."
         }
         preparation is ProfilePreparationState.Loading -> "Preparing server…"
+        serversState is LoadState.Empty -> "Import an .ovpn profile in Locations to get started."
+        serversState is LoadState.Error -> serversState.message
+        serversState is LoadState.Loading -> "Loading profiles…"
         !automatic && selectedServer == null -> "Choose a server to get started."
         else -> "Preparing server…"
     }
@@ -252,6 +256,18 @@ fun HomeScreen(
                         if (config is LoadState.Error) {
                             SupportingError(config.message, onRetryCatalog)
                         }
+                        if (serversState is LoadState.Error) {
+                            SupportingError(serversState.message, onRetryCatalog)
+                        }
+                        if (serversState is LoadState.Empty && !active) {
+                            TextButton(
+                                onClick = onLocationClick,
+                                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(top = 6.dp),
+                            ) {
+                                Text("Import profile in Locations", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
                         if (rememberedServerMessage != null) {
                             Text(
                                 text = rememberedServerMessage,
@@ -313,6 +329,20 @@ fun HomeScreen(
                 }
                 if (config is LoadState.Error) {
                     SupportingError(config.message, onRetryCatalog)
+                }
+                if (serversState is LoadState.Error) {
+                    SupportingError(serversState.message, onRetryCatalog)
+                }
+                if (serversState is LoadState.Empty && !active) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        TextButton(
+                            onClick = onLocationClick,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(top = 4.dp),
+                        ) {
+                            Text("Import profile in Locations", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
                 }
                 if (rememberedServerMessage != null) {
                     Text(
