@@ -150,6 +150,7 @@ export const App: React.FC = () => {
   const [liveSessionUsage, setLiveSessionUsage] = useState<UsageTotals>(emptyTotals);
 
   const connectTimersRef = useRef<number[]>([]);
+  const ipTraceAbortRef = useRef<AbortController | null>(null);
   const sessionStartRef = useRef<number | null>(null);
   const lastUsageFlushRef = useRef<number | null>(null);
   const startupAutoConnectedRef = useRef(false);
@@ -233,6 +234,10 @@ export const App: React.FC = () => {
   const clearConnectTimers = () => {
     for (const id of connectTimersRef.current) window.clearTimeout(id);
     connectTimersRef.current = [];
+    if (ipTraceAbortRef.current) {
+      ipTraceAbortRef.current.abort();
+      ipTraceAbortRef.current = null;
+    }
   };
 
   const flushSessionUsage = useCallback(
@@ -318,9 +323,15 @@ export const App: React.FC = () => {
           });
 
           // Fetch real egress IP trace (no fake IP)
-          fetch('https://speed.cloudflare.com/cdn-cgi/trace', { cache: 'no-store' })
+          const traceController = new AbortController();
+          ipTraceAbortRef.current = traceController;
+          fetch('https://speed.cloudflare.com/cdn-cgi/trace', {
+            cache: 'no-store',
+            signal: traceController.signal,
+          })
             .then((r) => (r.ok ? r.text() : ''))
             .then((txt) => {
+              if (ipTraceAbortRef.current !== traceController) return;
               const match = txt.match(/^ip=(.+)$/m);
               setStats((prev) => ({
                 ...prev,
@@ -329,7 +340,13 @@ export const App: React.FC = () => {
               }));
             })
             .catch(() => {
+              if (traceController.signal.aborted || ipTraceAbortRef.current !== traceController) return;
               setStats((prev) => ({ ...prev, ipChecked: true }));
+            })
+            .finally(() => {
+              if (ipTraceAbortRef.current === traceController) {
+                ipTraceAbortRef.current = null;
+              }
             });
         }, 550);
         connectTimersRef.current.push(t2);
@@ -587,6 +604,14 @@ export const App: React.FC = () => {
     showToast('Usage history reset');
   }, [showToast]);
 
+  const handleQrDecoded = useCallback((decodedText: string) => {
+    setQrScannerOpen(false);
+    setPasteInitialName('Scanned profile');
+    setPasteInitialContent(decodedText);
+    setPasteError(null);
+    setPasteDialogOpen(true);
+  }, []);
+
   const showDock = !showProtocol && !privacyRoute && !qrScannerOpen;
 
   return (
@@ -751,13 +776,7 @@ export const App: React.FC = () => {
       <QrScannerModal
         open={qrScannerOpen}
         onClose={() => setQrScannerOpen(false)}
-        onDecoded={(decodedText) => {
-          setQrScannerOpen(false);
-          setPasteInitialName('Scanned profile');
-          setPasteInitialContent(decodedText);
-          setPasteError(null);
-          setPasteDialogOpen(true);
-        }}
+        onDecoded={handleQrDecoded}
       />
 
       {/* Delete confirmation dialog */}

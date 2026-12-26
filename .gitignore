@@ -54,3 +54,8 @@ release-output/
 
 # Internal progress file (kept locally, not part of the public repository)
 OPEN_SOURCE_PROGRESS.md
+
+# Web dependencies and build output
+node_modules/
+dist/
+
